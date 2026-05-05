@@ -3,78 +3,139 @@ package domain
 import "testing"
 
 func TestQuery_Insert(t *testing.T) {
-	t.Run("末尾に文字を挿入できる", func(t *testing.T) {
+	t.Run("末尾に文字を順に挿入できる", func(t *testing.T) {
 		q := &Query{}
-		q.Insert('a', 0)
-		q.Insert('b', 1)
+		q.Insert('a')
+		q.Insert('b')
 		if got := q.Get(); got != "ab" {
 			t.Errorf("got %q, want %q", got, "ab")
 		}
+		if got := q.CursorIdx(); got != 2 {
+			t.Errorf("cursorIdx=%d, want 2", got)
+		}
 	})
 
-	t.Run("カーソル位置に文字を挿入できる", func(t *testing.T) {
+	t.Run("MoveLeftで戻した位置に文字を挿入できる", func(t *testing.T) {
 		q := &Query{}
-		q.Insert('a', 0)
-		q.Insert('c', 1)
-		q.Insert('b', 1) // a と c の間に挿入
+		q.Insert('a')
+		q.Insert('c')
+		q.MoveLeft()
+		q.Insert('b')
 		if got := q.Get(); got != "abc" {
 			t.Errorf("got %q, want %q", got, "abc")
+		}
+		if got := q.CursorIdx(); got != 2 {
+			t.Errorf("cursorIdx=%d, want 2", got)
 		}
 	})
 
 	t.Run("日本語文字を挿入できる", func(t *testing.T) {
 		q := &Query{}
-		q.Insert('あ', 0)
-		q.Insert('い', 1)
-		q.Insert('う', 2)
+		q.Insert('あ')
+		q.Insert('い')
+		q.Insert('う')
 		if got := q.Get(); got != "あいう" {
 			t.Errorf("got %q, want %q", got, "あいう")
+		}
+		if got := q.CursorIdx(); got != 3 {
+			t.Errorf("cursorIdx=%d, want 3", got)
 		}
 	})
 }
 
-func TestQuery_Delete(t *testing.T) {
-	t.Run("指定位置の文字を削除できる", func(t *testing.T) {
+func TestQuery_DeleteBefore(t *testing.T) {
+	t.Run("カーソル左の文字が削除される", func(t *testing.T) {
 		q := &Query{}
-		q.Insert('a', 0)
-		q.Insert('b', 1)
-		q.Insert('c', 2)
-		q.Delete(1) // 'b' を削除
+		q.Insert('a')
+		q.Insert('b')
+		q.Insert('c')
+		q.MoveLeft()
+		q.DeleteBefore()
 		if got := q.Get(); got != "ac" {
 			t.Errorf("got %q, want %q", got, "ac")
 		}
+		if got := q.CursorIdx(); got != 1 {
+			t.Errorf("cursorIdx=%d, want 1", got)
+		}
 	})
 
-	t.Run("空の状態で Delete を呼んでもパニックしない", func(t *testing.T) {
+	t.Run("先頭でDeleteBeforeを呼んでもパニックしない", func(t *testing.T) {
 		q := &Query{}
-		q.Delete(0) // パニックしないこと
+		q.DeleteBefore()
+		if got := q.CursorIdx(); got != 0 {
+			t.Errorf("cursorIdx=%d, want 0", got)
+		}
 	})
 
 	t.Run("日本語文字を削除できる", func(t *testing.T) {
 		q := &Query{}
-		q.Insert('あ', 0)
-		q.Insert('い', 1)
-		q.Delete(0) // 'あ' を削除
-		if got := q.Get(); got != "い" {
-			t.Errorf("got %q, want %q", got, "い")
+		q.Insert('あ')
+		q.Insert('い')
+		q.DeleteBefore()
+		if got := q.Get(); got != "あ" {
+			t.Errorf("got %q, want %q", got, "あ")
+		}
+	})
+}
+
+func TestQuery_Move(t *testing.T) {
+	t.Run("MoveLeftでカーソルが左に移動する", func(t *testing.T) {
+		q := &Query{}
+		q.Insert('a')
+		q.MoveLeft()
+		if got := q.CursorIdx(); got != 0 {
+			t.Errorf("cursorIdx=%d, want 0", got)
+		}
+	})
+
+	t.Run("先頭でMoveLeftを呼んでも0未満にならない", func(t *testing.T) {
+		q := &Query{}
+		q.MoveLeft()
+		if got := q.CursorIdx(); got != 0 {
+			t.Errorf("cursorIdx=%d, want 0", got)
+		}
+	})
+
+	t.Run("MoveRightでカーソルが右に移動する", func(t *testing.T) {
+		q := &Query{}
+		q.Insert('a')
+		q.MoveLeft()
+		q.MoveRight()
+		if got := q.CursorIdx(); got != 1 {
+			t.Errorf("cursorIdx=%d, want 1", got)
+		}
+	})
+
+	t.Run("末尾でMoveRightを呼んでもLength()を超えない", func(t *testing.T) {
+		q := &Query{}
+		q.Insert('a')
+		q.MoveRight()
+		if got := q.CursorIdx(); got != 1 {
+			t.Errorf("cursorIdx=%d, want 1", got)
 		}
 	})
 }
 
 func TestQuery_Set(t *testing.T) {
-	t.Run("文字列をまとめてセットできる", func(t *testing.T) {
+	t.Run("文字列をまとめてセットしカーソルが末尾になる", func(t *testing.T) {
 		q := &Query{}
 		q.Set(".users")
 		if got := q.Get(); got != ".users" {
 			t.Errorf("got %q, want %q", got, ".users")
 		}
+		if got := q.CursorIdx(); got != 6 {
+			t.Errorf("cursorIdx=%d, want 6", got)
+		}
 	})
 
-	t.Run("日本語文字列をセットできる", func(t *testing.T) {
+	t.Run("日本語文字列をセットしカーソルが末尾になる", func(t *testing.T) {
 		q := &Query{}
 		q.Set("あいう")
 		if got := q.Get(); got != "あいう" {
 			t.Errorf("got %q, want %q", got, "あいう")
+		}
+		if got := q.CursorIdx(); got != 3 {
+			t.Errorf("cursorIdx=%d, want 3", got)
 		}
 	})
 }
