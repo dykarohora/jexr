@@ -19,8 +19,8 @@ func (m Model) View() string {
 	queryH := queryEditorHeight
 	jsonH := totalInnerH - queryH - 2
 
-	queryPane := ui.QueryEditorView(m.query.Get(), m.cursorIdx, innerLeft, queryH)
-	jsonPane := ui.JsonView(innerLeft, jsonH)
+	queryPane := ui.QueryEditorView(m.query.Get(), m.query.CursorIdx(), innerLeft, queryH)
+	jsonPane := ui.JsonView(m.filteredJSON, m.jsonError, innerLeft, jsonH)
 	treePane := ui.TreeView(innerRight, totalInnerH)
 
 	left := lipgloss.JoinVertical(lipgloss.Top, queryPane, jsonPane)

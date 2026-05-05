@@ -11,10 +11,6 @@ import (
 	jsoniter "github.com/json-iterator/go"
 )
 
-// arrayIndexRe は配列インデックスを含むパスセグメント（例: "users[0]", "[0]"）にマッチする。
-// キャプチャグループ: (1) ブラケット前のキー名, (2) インデックス数値, (3) 残りのブラケット列。
-var arrayIndexRe = regexp.MustCompile(`^([^\[]*)\[(\d+)\](.*)$`)
-
 // JSONProcessor はパース済みの JSON ドキュメントを保持し、フィルタリングとノード探索を提供する。
 type JSONProcessor struct {
 	root *simplejson.Json
@@ -58,7 +54,7 @@ func (j *JSONProcessor) Navigate(query string) (*simplejson.Json, error) {
 	}
 
 	node := j.root
-	for _, segment := range strings.Split(path, ".") {
+	for segment := range strings.SplitSeq(path, ".") {
 		if segment == "" {
 			continue
 		}
@@ -71,10 +67,15 @@ func (j *JSONProcessor) Navigate(query string) (*simplejson.Json, error) {
 	return node, nil
 }
 
+// arrayIndexRe は配列インデックスを含むパスセグメント（例: "users[0]", "[0]"）にマッチする。
+// キャプチャグループ: (1) ブラケット前のキー名, (2) インデックス数値, (3) 残りのブラケット列。
+var arrayIndexRe = regexp.MustCompile(`^([^\[]*)\[(\d+)\](.*)$`)
+
 // traverseSegment はドット区切りの1セグメントを解決する。
 // "users[0]" や "[0][1]" のような配列インデックスは再帰呼び出しで処理する。
 func traverseSegment(node *simplejson.Json, segment string) (*simplejson.Json, error) {
 	m := arrayIndexRe.FindStringSubmatch(segment)
+	// 配列ではない
 	if m == nil {
 		mp, err := node.Map()
 		if err != nil {
